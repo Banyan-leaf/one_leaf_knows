@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一叶知秋 · 实体详情</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+</head>
+<body>
+
+<div class="circuit-line"></div>
+
+<div class="app-container">
+  <div class="left-geometry">
+    <div class="ray"></div><div class="ray"></div><div class="ray"></div>
+    <div class="ray"></div><div class="ray"></div><div class="ray"></div>
+    <div class="diamond"></div>
+    <div class="triangle"></div>
+  </div>
+
+  <header class="nav-bar">
+    <div class="logo">一叶<span style="color:#fff;">知秋</span></div>
+    <nav class="nav-links">
+      <a href="/">录入</a>
+      <a href="/admin.html">管理</a>
+      <a href="#">图谱</a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="detail" class="card">
+      <p>加载中...</p>
+    </div>
+    <div id="network"></div>
+  </main>
+
+  <div style="margin-top: 30px; border-top: 1px dashed rgba(21,19,14,0.2); padding-top: 15px; display: flex; justify-content: flex-start; gap: 15px; opacity: 0.7;">
+    <div style="background: #15130e; width: 50px; height: 15px; border-radius: 4px;"></div>
+    <div style="background: #15130e; width: 30px; height: 30px; transform: rotate(45deg); border: 2px solid #f6e396;"></div>
+    <div style="background: #15130e; width: 80px; height: 10px; border-radius: 2px; margin-top: 10px;"></div>
+  </div>
+</div>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const uuid = params.get('uuid');
+  if (!uuid) {
+    document.getElementById('detail').innerHTML = '<p style="color:red;">缺少 UUID 参数</p>';
+  } else {
+    async function loadDetail() {
+      try {
+        const res = await fetch('/api/v2/entity/' + uuid);
+        const data = await res.json();
+        document.getElementById('detail').innerHTML = `
+          <h2 style="color:var(--accent-dark); margin-bottom:15px;">${data.title || data.node_id || '未命名'}</h2>
+          <p><strong>类型:</strong> ${data.type || '未指定'}</p>
+          <p><strong>UUID:</strong> <code>${data.uuid}</code></p>
+          <p><strong>学科指纹:</strong> <code style="font-size:13px;">${data.g_sub}</code></p>
+          <p><strong>核心文本:</strong> ${data.core_text}</p>
+          <p><strong>拓扑指纹:</strong> <code style="font-size:13px;">${data.g_net || '未计算'}</code></p>
+          <p><strong>版本:</strong> ${data.g_net_version || '-'}</p>
+          <p><strong>快照日期:</strong> ${data.snapshot_date || '-'}</p>
+          <p><strong>关联节点:</strong> ${data.neighbors.join(', ') || '无'}</p>
+        `;
+      } catch (e) {
+        document.getElementById('detail').innerHTML = '<p style="color:red;">加载失败</p>';
+      }
+    }
+
+    async function loadGraph() {
+      try {
+        const res = await fetch('/api/v2/entity/' + uuid + '/graph');
+        const graphData = await res.json();
+        const container = document.getElementById('network');
+        const options = {
+          nodes: {
+            shape: 'dot',
+            size: 15,
+            color: {
+              background: '#15130e',
+              border: '#f6e396'
+            },
+            font: { color: '#2a2515' }
+          },
+          edges: {
+            arrows: { to: { enabled: true, scaleFactor: 1 } },
+            color: { color: '#8d7f3e' },
+            smooth: { type: 'dynamic' }
+          },
+          physics: { stabilization: true }
+        };
+        new vis.Network(container, graphData, options);
+      } catch (e) {
+        document.getElementById('network').innerHTML = '<p style="padding:20px; opacity:0.6;">图谱加载失败</p>';
+      }
+    }
+
+    loadDetail();
+    loadGraph();
+
+    setInterval(async () => {
+      try {
+        const netRes = await fetch('/api/v2/entity/' + uuid + '/network');
+        const netData = await netRes.json();
+        if (netData.status === 'computed') {
+          const p = document.querySelector('#detail p:nth-child(6)');
+          if (p) p.innerHTML = `<strong>拓扑指纹:</strong> <code style="font-size:13px;">${netData.g_net}</code>`;
+        }
+      } catch(e) {}
+    }, 30000);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一叶知秋 · 知识库管理</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="circuit-line"></div>
+
+<div class="app-container">
+  <div class="left-geometry">
+    <div class="ray"></div><div class="ray"></div><div class="ray"></div>
+    <div class="ray"></div><div class="ray"></div><div class="ray"></div>
+    <div class="diamond"></div>
+    <div class="triangle"></div>
+  </div>
+
+  <header class="nav-bar">
+    <div class="logo">一叶<span style="color:#fff;">知秋</span></div>
+    <nav class="nav-links">
+      <a href="/">录入</a>
+      <a href="/admin.html" style="border-bottom-color:var(--bg-light-gold);">管理</a>
+      <a href="#">图谱</a>
+    </nav>
+  </header>
+
+  <main>
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+      <h2 style="color:var(--accent-dark);">知识库管理</h2>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-outline" onclick="exportAll()">📤 导出 Markdown</button>
+        <button class="btn btn-outline" onclick="exportTF()">🌐 导出 TensorFlow 可视化</button>
+      </div>
+    </div>
+
+    <div class="card" style="display: flex; gap: 10px;">
+      <input type="text" id="search-input" placeholder="搜索标题、内容或节点ID..." style="flex:1;">
+      <button class="btn btn-primary" onclick="search()">搜索</button>
+    </div>
+
+    <div id="results" class="card" style="min-height: 100px;">
+      <p style="opacity:0.6;">输入关键词开始搜索</p>
+    </div>
+  </main>
+
+  <div style="margin-top: 30px; border-top: 1px dashed rgba(21,19,14,0.2); padding-top: 15px; display: flex; justify-content: flex-start; gap: 15px; opacity: 0.7;">
+    <div style="background: #15130e; width: 50px; height: 15px; border-radius: 4px;"></div>
+    <div style="background: #15130e; width: 30px; height: 30px; transform: rotate(45deg); border: 2px solid #f6e396;"></div>
+    <div style="background: #15130e; width: 80px; height: 10px; border-radius: 2px; margin-top: 10px;"></div>
+  </div>
+</div>
+
+<script>
+  async function search() {
+    const q = document.getElementById('search-input').value;
+    if (!q.trim()) return;
+    const res = await fetch('/api/v2/admin/search?q=' + encodeURIComponent(q));
+    const data = await res.json();
+    const div = document.getElementById('results');
+    if (!data.length) {
+      div.innerHTML = '<p style="opacity:0.6;">未找到匹配实体</p>';
+      return;
+    }
+    div.innerHTML = data.map(e => `
+      <div class="entity-row">
+        <span><strong>${e.title || e.node_id}</strong> <small style="opacity:0.6;">(${e.node_id})</small></span>
+        <span style="color:var(--bg-dark-gold);">[${e.type}] ${e.core_text}</span>
+        <span class="actions">
+          <a href="/detail.html?uuid=${e.uuid}" class="btn btn-outline" style="padding:5px 12px; font-size:13px;">详情</a>
+          <button class="btn btn-danger" style="padding:5px 12px; font-size:13px;" onclick="deleteEntity('${e.uuid}')">删除</button>
+        </span>
+      </div>
+    `).join('');
+  }
+
+  async function deleteEntity(uuid) {
+    if (!confirm('确定删除此实体？将同时删除所有引用关系和指纹。')) return;
+    const res = await fetch('/api/v2/admin/entity/' + uuid, { method: 'DELETE' });
+    if (res.ok) {
+      alert('删除成功');
+      search();
+    } else {
+      alert('删除失败');
+    }
+  }
+
+  async function exportAll() {
+    if (!confirm('将所有实体导出为 Markdown 到 exports 目录？')) return;
+    const res = await fetch('/api/v2/admin/export/markdown', { method: 'POST' });
+    const data = await res.json();
+    alert(`已导出 ${data.exported_count} 个文件到 ${data.directory} 目录`);
+  }
+
+  async function exportTF() {
+    if (!confirm('生成 TensorFlow Embedding 文件到 exports_tf 目录？')) return;
+    const res = await fetch('/api/v2/admin/export/tensorflow', { method: 'POST' });
+    const data = await res.json();
+    alert(`已导出 ${data.exported_count} 个实体的向量文件到 ${data.directory} 目录。\n请将两个 .tsv 文件上传至 projector.tensorflow.org`);
+  }
+</script>
+</body>
+</html>

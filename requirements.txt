@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+hypercorn
+sqlalchemy
+python-dotenv
+gmssl
+networkx
+numpy
+APScheduler
+pydantic
