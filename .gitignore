@@ -1,0 +1,4 @@
+.env
+__MACOSX/
+*.pyc
+__pycache__/
